@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Coin Value Checker (Single File)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'primary': '#1a202c',
+              'secondary': '#2d3748',
+              'accent': '#a0aec0',
+              'highlight': '#4a5568',
+              'gold': '#d69e2e',
+              'text-primary': '#edf2f7',
+              'text-secondary': '#e2e8f0',
+            },
+          },
+        },
+      }
+    </script>
+    <!-- Added Babel to enable JSX directly in the browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="importmap">
+    {
+      "imports": {
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "react": "https://esm.sh/react@18.2.0"
+      }
+    }
+    </script>
+</head>
+  <body class="bg-primary text-text-primary font-sans">
+    <div id="root"></div>
+    <script type="text/babel" data-type="module">
+// --- Imports from CDN via importmap ---
+import React, { createContext, useState, useContext, useCallback, useMemo } from 'react';
+import ReactDOM from 'react-dom/client';
+
+// --- START OF CONSOLIDATED APP ---
+
+// From: database.ts
+const COIN_DATABASE = [
+  { id: '1943-steel-penny', type: 'Penny', year: 1943, name: '1943 Steel Lincoln Penny', description: 'A unique one-year issue penny made of steel with a zinc coating to conserve copper for World War II.', rarity: 'Uncommon', mintMarks: ['None (Philadelphia)', 'D (Denver)', 'S (San Francisco)'], conditionValues: [ { grade: 'Good (G-4)', value: '$0.15 - $0.30' }, { grade: 'Fine (F-12)', value: '$0.50 - $1.00' }, { grade: 'Extremely Fine (XF-40)', value: '$1.50 - $3.00' }, { grade: 'Mint State (MS-63)', value: '$7 - $15' }, ], history: 'Due to wartime needs for copper, the U.S. Mint switched to zinc-coated steel for the one-cent coin. This resulted in a silvery-looking penny that was often mistaken for a dime. The composition was magnetic, causing issues in vending machines.', collectorNotes: 'Look for coins with minimal rust and original luster. The 1944 steel penny is an extremely rare error coin made from leftover steel planchets.', educationalFacts: [ 'The steel composition was a temporary measure for only one year.', 'Many were zinc-plated to prevent rusting, but this coating wore off easily.', 'A few rare 1943 pennies were mistakenly struck on bronze planchets and are worth hundreds of thousands of dollars.' ], searchKeywords: ['1943', 'steel', 'penny', 'lincoln', 'silver', 'zinc'], },
+  { id: '1909-svdb-penny', type: 'Penny', year: 1909, name: '1909-S VDB Lincoln Penny', description: 'The first year of issue for the Lincoln cent, featuring the initials of its designer, Victor David Brenner (VDB), on the reverse.', rarity: 'Very Rare', mintMarks: ['S (San Francisco)'], conditionValues: [ { grade: 'Good (G-4)', value: '$600 - $800' }, { grade: 'Fine (F-12)', value: '$900 - $1,200' }, { grade: 'Extremely Fine (XF-40)', value: '$1,500 - $2,500' }, { grade: 'Mint State (MS-63)', value: '$3,000 - $5,000+' }, ], history: 'The 1909-S VDB is one of the most famous key-date coins in American numismatics. The designer\'s initials "VDB" on the reverse were deemed too prominent and were removed mid-year, creating this low-mintage rarity.', collectorNotes: 'Authentication is crucial due to a high number of counterfeits. Look for the distinctive "S" mint mark shape used by the San Francisco mint in 1909.', educationalFacts: [ 'Only 484,000 were minted, making it the lowest mintage regular-issue Lincoln cent.', 'The "VDB" was restored in 1918, but placed on Lincoln\'s shoulder on the obverse.', ], searchKeywords: ['1909', 's', 'vdb', 'penny', 'lincoln', 'key', 'date'], },
+  { id: '1937-d-3-legged-nickel', type: 'Nickel', year: 1937, name: '1937-D "Three-Legged" Buffalo Nickel', description: 'A famous error coin where one of the buffalo\'s front legs is missing due to excessive die polishing.', rarity: 'Rare', mintMarks: ['D (Denver)'], conditionValues: [ { grade: 'Good (G-4)', value: '$450 - $600' }, { grade: 'Fine (F-12)', value: '$700 - $950' }, { grade: 'Extremely Fine (XF-40)', value: '$1,000 - $1,800' }, { grade: 'Mint State (MS-63)', value: '$5,000 - $10,000+' }, ], history: 'This error was created when a mint employee over-polished a damaged die, accidentally removing detail from the buffalo\'s front right leg. The error was not discovered immediately and a significant number entered circulation.', collectorNotes: 'Beware of fakes where the leg has been manually removed. Genuine examples show weakness in other areas near the missing leg and a distinct "moth-eaten" look under magnification.', educationalFacts: [ 'Die polishing is a common mint process to extend the life of a die, but is rarely this dramatic.', 'The Buffalo Nickel design is considered one of the most beautiful in American coinage history.', ], searchKeywords: ['1937', 'd', 'three', 'legged', '3', 'leg', 'buffalo', 'nickel', 'error'], },
+  { id: '1964-quarter', type: 'Quarter', year: 1964, name: '1964 Washington Quarter', description: 'The last year the Washington quarter was struck with a 90% silver composition.', rarity: 'Common', mintMarks: ['None (Philadelphia)', 'D (Denver)'], conditionValues: [ { grade: 'Circulated', value: '$4.00 - $5.00 (Melt Value)' }, { grade: 'Mint State (MS-63)', value: '$8 - $12' }, { grade: 'Mint State (MS-65)', value: '$20 - $30' }, ], history: 'In 1965, due to the rising price of silver, the U.S. Mint switched to a copper-nickel clad composition for quarters. This makes 1964 and earlier quarters highly sought after for their silver content.', collectorNotes: 'Values for common circulated silver quarters are primarily tied to the spot price of silver. High-grade uncirculated examples carry a numismatic premium.', educationalFacts: [ 'A 90% silver quarter contains approximately 0.18084 troy ounces of silver.', 'The Washington quarter was first minted in 1932 to commemorate the 200th anniversary of George Washington\'s birth.', ], searchKeywords: ['1964', 'washington', 'quarter', 'silver'], },
+];
+
+// From: constants.ts
+const NAV_ITEMS = ['Coin Lookup', 'Coin Identifier', 'Coin Info Education', 'Premium Features'];
+const COIN_TYPES = ['Penny', 'Nickel', 'Dime', 'Quarter', 'Half Dollar', 'Dollar'];
+const VIEWS = {
+  LOOKUP: NAV_ITEMS[0],
+  IDENTIFIER: NAV_ITEMS[1],
+  EDUCATION: NAV_ITEMS[2],
+  PREMIUM: NAV_ITEMS[3],
+  PROFILE: 'Coin Profile',
+};
+
+
+// From: services/coinService.ts
+const getFeaturedCoins = () => {
+  return COIN_DATABASE.filter(c => c.rarity === 'Very Rare' || c.rarity === 'Rare').slice(0, 3);
+};
+const findCoins = ({ type, year }) => {
+  if (year !== null && !isNaN(year)) {
+    const strictResults = COIN_DATABASE.filter(coin => coin.type === type && coin.year === year);
+    if (strictResults.length > 0) {
+      return { results: strictResults, fallback: false };
+    }
+    const fallbackResults = COIN_DATABASE.filter(coin => coin.type === type);
+    return { results: fallbackResults, fallback: true };
+  }
+  const allOfType = COIN_DATABASE.filter(coin => coin.type === type);
+  return { results: allOfType, fallback: false };
+};
+const findCoinByDescription = (description) => {
+  const searchTerms = description.toLowerCase().split(/\s+/).filter(term => term.length > 2);
+  if (searchTerms.length === 0) return null;
+  let bestMatch = null;
+  let maxScore = 0;
+  COIN_DATABASE.forEach(coin => {
+    let currentScore = 0;
+    const keywords = coin.searchKeywords;
+    searchTerms.forEach(term => {
+      if (keywords.some(kw => kw.includes(term))) {
+        currentScore++;
+      }
+    });
+    if (searchTerms.includes(coin.year.toString())) {
+      currentScore += 2;
+    }
+    if (currentScore > maxScore) {
+      maxScore = currentScore;
+      bestMatch = coin;
+    }
+  });
+  return maxScore > 0 ? bestMatch : null;
+};
+
+// From: context/AppContext.tsx
+const AppContext = createContext(undefined);
+const AppContextProvider = ({ children }) => {
+  const [activeView, setActiveView] = useState(VIEWS.LOOKUP);
+  const [previousView, setPreviousView] = useState(VIEWS.LOOKUP);
+  const [selectedCoin, setSelectedCoin] = useState(null);
+  const navigateTo = useCallback((view) => {
+    if (view !== VIEWS.PROFILE) {
+      setSelectedCoin(null);
+    }
+    setActiveView(view);
+  }, []);
+  const selectCoin = useCallback((coin) => {
+    setPreviousView(activeView);
+    setSelectedCoin(coin);
+    setActiveView(VIEWS.PROFILE);
+  }, [activeView]);
+  const goBack = useCallback(() => {
+    setSelectedCoin(null);
+    setActiveView(previousView);
+  }, [previousView]);
+  const goHome = useCallback(() => {
+    setSelectedCoin(null);
+    setActiveView(VIEWS.LOOKUP);
+  }, []);
+  const value = useMemo(() => ({ activeView, previousView, selectedCoin, navigateTo, selectCoin, goBack, goHome }), 
+    [activeView, previousView, selectedCoin, navigateTo, selectCoin, goBack, goHome]);
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+const useAppContext = () => {
+  const context = useContext(AppContext);
+  if (context === undefined) {
+    throw new Error('useAppContext must be used within an AppContextProvider');
+  }
+  return context;
+};
+
+// From: components/Card.tsx
+const Card = ({ children, className = '', onClick }) => {
+  const isClickable = !!onClick;
+  return (
+    <div 
+      className={`bg-secondary shadow-lg rounded-lg p-6 ${className} ${isClickable ? 'cursor-pointer' : ''}`}
+      onClick={onClick}
+      role={isClickable ? 'button' : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      onKeyDown={isClickable ? (e) => (e.key === 'Enter' || e.key === ' ') && onClick(e) : undefined}
+    >
+      {children}
+    </div>
+  );
+};
+
+// From: components/Header.tsx
+const Header = () => {
+  const { activeView, navigateTo, goHome } = useAppContext();
+  return (
+    <header className="bg-secondary shadow-lg">
+      <div className="container mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center">
+        <div className="flex items-center cursor-pointer" onClick={goHome}>
+          <svg className="w-10 h-10 text-gold mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 10v-1m0 0c-1.657 0-3-.895-3-2s1.343-2 3-2 3-.895 3-2-1.343-2-3-2m-3.5 7.001A4.5 4.5 0 0112 15a4.5 4.5 0 013.5-1.999m-7 0A4.5 4.5 0 015 11c0-1.767 1.2-3.235 2.5-4.001m9 0A4.5 4.5 0 0119 11c0 1.767-1.2 3.235-2.5 4.001M12 21a9 9 0 100-18 9 9 0 000 18z"></path>
+          </svg>
+          <h1 className="text-2xl font-bold text-text-primary tracking-wider">AI Coin Checker</h1>
+        </div>
+        <nav className="mt-4 md:mt-0" aria-label="Main Navigation">
+          <ul className="flex space-x-2 md:space-x-4">
+            {NAV_ITEMS.map((item) => (
+              <li key={item}>
+                <button
+                  onClick={() => navigateTo(item)}
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 ease-in-out ${
+                    activeView === item
+                      ? 'bg-highlight text-gold'
+                      : 'text-accent hover:bg-highlight hover:text-text-secondary'
+                  }`}
+                  aria-current={activeView === item ? 'page' : undefined}
+                >
+                  {item}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </header>
+  );
+};
+
+// From: components/CoinLookup.tsx
+const CoinLookup = () => {
+  const { selectCoin } = useAppContext();
+  const [coinType, setCoinType] = useState('Penny');
+  const [year, setYear] = useState('');
+  const [results, setResults] = useState([]);
+  const [searched, setSearched] = useState(false);
+  const [isFallback, setIsFallback] = useState(false);
+  const [searchedYear, setSearchedYear] = useState('');
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setSearched(true);
+    const trimmedYear = year.trim();
+    if (!trimmedYear) {
+      const { results: foundCoins } = findCoins({ type: coinType, year: null });
+      setResults(foundCoins);
+      setIsFallback(false);
+      return;
+    }
+    const yearNum = parseInt(trimmedYear, 10);
+    if (isNaN(yearNum) || yearNum < 1700 || yearNum > new Date().getFullYear() + 1) {
+      setResults([]);
+      setIsFallback(false);
+      return;
+    }
+    setSearchedYear(trimmedYear);
+    const { results: foundCoins, fallback } = findCoins({ type: coinType, year: yearNum });
+    setResults(foundCoins);
+    setIsFallback(fallback);
+  };
+  const featuredCoins = useMemo(() => getFeaturedCoins(), []);
+  return (
+    <div className="max-w-4xl mx-auto">
+      <Card>
+        <h2 className="text-3xl font-bold text-gold mb-4">Coin Lookup</h2>
+        <p className="text-accent mb-6">Select a coin type and enter a year to find its estimated value, history, and rarity.</p>
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+          <div className="flex flex-col">
+            <label htmlFor="coin-type" className="mb-2 font-semibold text-text-secondary">Coin Type</label>
+            <select
+              id="coin-type"
+              value={coinType}
+              onChange={(e) => setCoinType(e.target.value)}
+              className="w-full bg-primary border border-highlight rounded-md p-2 text-text-primary focus:ring-2 focus:ring-gold focus:outline-none"
+            >
+              {COIN_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+            </select>
+          </div>
+          <div className="flex flex-col">
+            <label htmlFor="year" className="mb-2 font-semibold text-text-secondary">Year</label>
+            <input
+              id="year"
+              type="number"
+              min="1700"
+              max={new Date().getFullYear() + 1}
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              placeholder="e.g., 1943"
+              className="w-full bg-primary border border-highlight rounded-md p-2 text-text-primary focus:ring-2 focus:ring-gold focus:outline-none"
+              aria-label="Enter Year"
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full bg-gold text-primary font-bold py-2 px-4 rounded-md hover:bg-yellow-500 transition-colors duration-200"
+          >
+            Search
+          </button>
+        </form>
+      </Card>
+      <div className="mt-8" aria-live="polite">
+        {searched ? (
+          <div>
+            <h3 className="text-2xl font-bold text-text-secondary mb-4">Search Results</h3>
+            {isFallback && (
+              <Card className="mb-4 bg-yellow-900 border border-gold">
+                <p className="text-center text-yellow-200">No exact match found for {searchedYear}. Showing all available {coinType}s instead.</p>
+              </Card>
+            )}
+            {results.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {results.map(coin => (
+                  <Card key={coin.id} className="hover:bg-highlight transition-colors" onClick={() => selectCoin(coin)}>
+                    <h4 className="text-xl font-bold text-gold">{coin.name}</h4>
+                    <p className="text-accent">{coin.year} - {coin.type}</p>
+                    <p className="mt-2 text-text-secondary">Rarity: <span className="font-semibold">{coin.rarity}</span></p>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card>
+                <p className="text-center text-accent">No coins found for your search criteria. Try a different year or coin type.</p>
+              </Card>
+            )}
+          </div>
+        ) : (
+          <div>
+            <h3 className="text-2xl font-bold text-text-secondary mb-4">Featured Coins</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {featuredCoins.map(coin => (
+                <Card key={coin.id} className="hover:bg-highlight transition-colors" onClick={() => selectCoin(coin)}>
+                  <h4 className="text-xl font-bold text-gold">{coin.name}</h4>
+                  <p className="text-accent">{coin.year} - {coin.type}</p>
+                  <p className="mt-2 text-text-secondary">Rarity: <span className="font-semibold">{coin.rarity}</span></p>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// From: components/CoinIdentifier.tsx
+const CoinIdentifier = () => {
+  const { selectCoin } = useAppContext();
+  const [description, setDescription] = useState('');
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const handleIdentify = (e) => {
+    e.preventDefault();
+    const trimmedDescription = description.trim();
+    if (!trimmedDescription) return;
+    setLoading(true);
+    setSearched(true);
+    setResult(null);
+    // Mock API call for demonstration
+    setTimeout(() => {
+      const bestMatch = findCoinByDescription(trimmedDescription);
+      setResult(bestMatch);
+      setLoading(false);
+    }, 1500);
+  };
+  return (
+    <div className="max-w-4xl mx-auto">
+      <Card>
+        <h2 className="text-3xl font-bold text-gold mb-4">AI Coin Identifier</h2>
+        <p className="text-accent mb-6">Describe your coin and our AI will attempt to identify it. For example, "1943 steel penny" or "buffalo nickel with 3 legs". This feature is for demonstration purposes.</p>
+        <form onSubmit={handleIdentify}>
+          <div className="flex flex-col mb-4">
+            <label htmlFor="coin-description" className="mb-2 font-semibold text-text-secondary">Coin Description</label>
+            <textarea
+              id="coin-description"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Enter details like year, metal, images, text..."
+              className="w-full bg-primary border border-highlight rounded-md p-2 text-text-primary focus:ring-2 focus:ring-gold focus:outline-none"
+              aria-label="Enter Coin Description"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading || !description.trim()}
+            className="w-full bg-gold text-primary font-bold py-2 px-4 rounded-md hover:bg-yellow-500 transition-colors duration-200 disabled:bg-gray-500 disabled:cursor-not-allowed"
+          >
+            {loading ? 'Identifying...' : 'Identify Coin'}
+          </button>
+        </form>
+      </Card>
+      <div className="mt-8" aria-live="polite">
+      {searched && (
+        <div className="mt-8">
+          <h3 className="text-2xl font-bold text-text-secondary mb-4">Identification Result</h3>
+          {loading ? (
+             <Card>
+              <div className="flex justify-center items-center">
+                <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-gold" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p className="text-center text-accent">AI is analyzing your description...</p>
+              </div>
+            </Card>
+          ) : result ? (
+            <Card className="hover:bg-highlight transition-colors" onClick={() => selectCoin(result)}>
+              <p className="text-sm text-accent mb-2">Based on your description, this looks like a:</p>
+              <h4 className="text-xl font-bold text-gold">{result.name}</h4>
+              <p className="text-accent">{result.year} - {result.type}</p>
+              <p className="mt-2 text-text-secondary">{result.description}</p>
+              <p className="mt-4 text-gold font-semibold">Click to view full details &rarr;</p>
+            </Card>
+          ) : (
+            <Card>
+              <p className="text-center text-accent">Could not identify a matching coin. Please try providing more specific details.</p>
+            </Card>
+          )}
+        </div>
+      )}
+      </div>
+    </div>
+  );
+};
+
+// From: components/Education.tsx
+const educationContent = [
+  { title: 'How Coin Condition Affects Value', content: 'A coin\'s condition, or "grade," is one of the most significant factors in determining its value. Coins are graded on a scale from Poor (P-1) to Perfect Mint State (MS-70). Uncirculated coins that retain their original luster are worth far more than worn, damaged, or cleaned coins. Even a single scratch can dramatically reduce a rare coin\'s value.', },
+  { title: 'Understanding Mint Marks', content: 'Mint marks are small letters on a coin that indicate where it was produced. For U.S. coins, common mint marks include "P" (Philadelphia), "D" (Denver), "S" (San Francisco), and "W" (West Point). The presence (or absence) of a mint mark can dramatically affect a coin\'s rarity and value.', },
+  { title: 'The Importance of Rarity', content: 'Rarity is determined by how many examples of a particular coin are believed to exist. This is influenced by the original mintage, survival rate, and collector demand. "Key date" coins are the rarest and most sought-after issues within a coin series, often commanding the highest prices.', },
+  { title: 'How to Buy and Sell Coins Smartly', content: 'When buying, always purchase from reputable dealers and get valuable coins professionally graded. When selling, understand your coin\'s approximate value before approaching a buyer. Getting multiple offers can help ensure you get a fair price. Avoid cleaning your coins, as this can destroy their numismatic value.', },
+];
+const Education = () => {
+  return (
+    <div className="max-w-4xl mx-auto">
+      <h2 className="text-3xl font-bold text-gold mb-6 text-center">Coin Collector Education</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {educationContent.map((item, index) => (
+          <Card key={index}>
+            <h3 className="text-xl font-bold text-text-secondary mb-3">{item.title}</h3>
+            <p className="text-accent leading-relaxed">{item.content}</p>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// From: components/PremiumFeatures.tsx
+const PremiumFeatures = () => {
+  return (
+    <div className="max-w-2xl mx-auto text-center">
+      <Card>
+        <svg className="mx-auto h-16 w-16 text-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        <h2 className="text-3xl font-bold text-gold mt-4 mb-2">Unlock Premium Features</h2>
+        <p className="text-accent mb-6">Gain access to advanced tools and comprehensive data with a premium subscription.</p>
+        <div className="text-left space-y-4 text-text-secondary">
+          <div className="flex items-start">
+            <span className="text-gold mr-3">✔</span>
+            <p><span className="font-semibold">Live Image Recognition:</span> Snap a photo of any coin for instant identification (Feature not implemented).</p>
+          </div>
+          <div className="flex items-start">
+            <span className="text-gold mr-3">✔</span>
+            <p><span className="font-semibold">Full Historical Data:</span> Access our complete database with every coin, mint mark, and error variant.</p>
+          </div>
+           <div className="flex items-start">
+            <span className="text-gold mr-3">✔</span>
+            <p><span className="font-semibold">Premium Education Content:</span> In-depth guides on investing, grading, and advanced collecting strategies.</p>
+          </div>
+        </div>
+        <button
+          disabled
+          className="mt-8 w-full bg-gold text-primary font-bold py-3 px-4 rounded-md opacity-50 cursor-not-allowed"
+          aria-label="Upgrade to premium (currently disabled)"
+        >
+          Upgrade for $9.99/month (Payments Not Implemented)
+        </button>
+      </Card>
+    </div>
+  );
+};
+
+// From: components/CoinProfile.tsx
+const CoinProfile = () => {
+  const { selectedCoin, goBack } = useAppContext();
+  if (!selectedCoin) {
+    return (
+        <div className="max-w-4xl mx-auto">
+             <Card>
+                <p className="text-center text-accent">No coin selected. Please go back and choose a coin.</p>
+                <button onClick={goBack} className="mt-4 mx-auto block text-gold hover:underline">Go Back</button>
+             </Card>
+        </div>
+    );
+  }
+  const coin = selectedCoin;
+  return (
+    <div className="max-w-4xl mx-auto">
+      <button onClick={goBack} className="mb-6 text-accent hover:text-gold transition-colors duration-200 flex items-center">
+        <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+        Back
+      </button>
+      <Card>
+        <div className="md:flex md:items-center">
+            <div className="md:flex-grow">
+                 <h2 className="text-3xl font-bold text-gold">{coin.name}</h2>
+                 <p className="text-xl text-accent mb-4">{coin.year} - {coin.type}</p>
+                 <p className="text-text-secondary mb-4">{coin.description}</p>
+                 <p className="text-text-secondary">Rarity: <span className="font-bold text-gold">{coin.rarity}</span></p>
+                 <p className="text-text-secondary">Mint Marks: <span className="font-semibold text-accent">{coin.mintMarks.join(', ')}</span></p>
+            </div>
+            <div className="md:flex-shrink-0 mt-4 md:mt-0 md:ml-6 flex items-center justify-center">
+                <div className="w-32 h-32 bg-primary rounded-full flex items-center justify-center border-4 border-highlight">
+                    <span className="text-gold text-4xl font-bold">{coin.year}</span>
+                </div>
+            </div>
+        </div>
+      </Card>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+        <Card>
+          <h3 className="text-xl font-bold text-text-secondary mb-3">Condition-Based Values</h3>
+          <ul>
+            {coin.conditionValues.map(cv => (
+              <li key={cv.grade} className="flex justify-between items-center py-2 border-b border-highlight last:border-b-0">
+                <span className="text-accent">{cv.grade}</span>
+                <span className="font-semibold text-text-primary">{cv.value}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card>
+          <h3 className="text-xl font-bold text-text-secondary mb-3">History</h3>
+          <p className="text-accent leading-relaxed">{coin.history}</p>
+        </Card>
+        <Card>
+            <h3 className="text-xl font-bold text-text-secondary mb-3">Collector Notes</h3>
+            <p className="text-accent leading-relaxed">{coin.collectorNotes}</p>
+        </Card>
+         <Card>
+            <h3 className="text-xl font-bold text-text-secondary mb-3">Educational Facts</h3>
+            <ul className="list-disc list-inside text-accent space-y-2">
+                {coin.educationalFacts.map((fact, index) => <li key={index}>{fact}</li>)}
+            </ul>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+// From: App.tsx
+const AppContent = () => {
+  const { activeView, selectedCoin } = useAppContext();
+  const renderContent = () => {
+    if (selectedCoin && activeView === VIEWS.PROFILE) {
+      return <CoinProfile />;
+    }
+    switch (activeView) {
+      case VIEWS.LOOKUP: return <CoinLookup />;
+      case VIEWS.IDENTIFIER: return <CoinIdentifier />;
+      case VIEWS.EDUCATION: return <Education />;
+      case VIEWS.PREMIUM: return <PremiumFeatures />;
+      default: return <CoinLookup />;
+    }
+  };
+  return (
+    <div className="min-h-screen bg-primary">
+      <Header />
+      <main className="p-4 md:p-8">
+        {renderContent()}
+      </main>
+      <footer className="text-center p-4 text-accent text-sm">
+        <p>&copy; 2024 AI Coin Value Checker. All data is for informational purposes only.</p>
+      </footer>
+    </div>
+  );
+};
+const App = () => {
+  return (
+    <AppContextProvider>
+      <AppContent />
+    </AppContextProvider>
+  );
+};
+
+// From: index.tsx
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error("Could not find root element to mount to");
+}
+const root = ReactDOM.createRoot(rootElement);
+root.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+// --- END OF CONSOLIDATED APP ---
+    </script>
+  </body>
+</html>
